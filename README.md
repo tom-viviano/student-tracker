@@ -30,8 +30,12 @@ No GitHub account is needed.
 - **Windows**: download `student-tracker.exe`, put it somewhere handy (the
   Desktop is fine) and double-click it. The first time, Windows shows
   "Windows protected your PC": click **More info**, then **Run anyway**.
-- **Mac**: download `student-tracker-mac-arm64` (Apple silicon) or
-  `student-tracker-mac-intel`, then right-click it and choose **Open**.
+- **Mac**: download `Student-Tracker.dmg`, open it, and drag **Student
+  Tracker** onto the **Applications** folder next to it. Then open it from
+  Applications. The app is not signed with an Apple developer certificate, so
+  the first time macOS refuses to open it: go to **System Settings > Privacy &
+  Security**, scroll down, and click **Open Anyway**. After that it opens
+  normally. It has no Dock icon; it just opens the browser page.
 
 The app opens in your browser. To stop it, go to **Settings > Quit**.
 
@@ -52,10 +56,15 @@ Flags: `-addr` (listen address), `-data` (data folder), `-no-browser`.
 make dist
 ```
 
-produces, in `dist/`, one file each for Apple-silicon Mac, Intel Mac and
-Windows. Copy the right one to the computer and double-click it. The builds
-are not code-signed, so the first launch needs approval: on a Mac, right-click
-the file and choose Open; on Windows, choose "More info" then "Run anyway".
+produces, in `dist/`:
+
+- `student-tracker.exe` for Windows.
+- `Student-Tracker.dmg` for Mac: a universal app (Apple silicon and Intel).
+  This part needs to be built on a Mac. Set the version with
+  `make dist VERSION=0.2.0`.
+
+Neither is signed with a paid developer certificate, so both need the
+first-launch approval described under Download.
 
 ## Where the data lives
 
@@ -71,12 +80,14 @@ Back up by quitting the app and copying that folder.
 
 ```
 main.go              flags, startup, browser launch, shutdown
+detach_darwin.go     lets the Mac app be double-clicked again to reopen the page
+packaging/mac        Info.plist and the script that builds the .dmg
 internal/store       SQLite schema and queries
 internal/web         HTTP handlers, HTML templates, CSS (embedded in the binary)
 internal/report      PDF report
 ```
 
-Requires Go 1.25 or newer. `make test` runs vet and the tests.
+Requires Go 1.26 or newer. `make test` runs vet and the tests.
 
 ## Known limitation
 

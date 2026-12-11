@@ -27,6 +27,9 @@ func main() {
 	dataDir := flag.String("data", "", "folder for the database (default: the per-user config folder)")
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser on start")
 	flag.Parse()
+	if relaunchDetached() {
+		return
+	}
 
 	dir := *dataDir
 	if dir == "" {
