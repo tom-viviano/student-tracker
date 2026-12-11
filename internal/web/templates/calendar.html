@@ -1,0 +1,38 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>{{.Heading}}</h1>
+  <div class="cal-tools">
+    <div class="seg">
+      <a href="/calendar?view=week&amp;date={{.Anchor}}" {{if eq .View "week"}}aria-current="true"{{end}}>Week</a>
+      <a href="/calendar?view=month&amp;date={{.Anchor}}" {{if eq .View "month"}}aria-current="true"{{end}}>Month</a>
+    </div>
+    <a class="btn" href="/calendar?view={{.View}}&amp;date={{.Prev}}" aria-label="Previous {{.View}}">&larr;</a>
+    <a class="btn" href="/calendar?view={{.View}}">Today</a>
+    <a class="btn" href="/calendar?view={{.View}}&amp;date={{.Next}}" aria-label="Next {{.View}}">&rarr;</a>
+  </div>
+</div>
+
+<div class="cal {{.View}}">
+  <div class="dow">Mon</div><div class="dow">Tue</div><div class="dow">Wed</div><div class="dow">Thu</div><div class="dow">Fri</div><div class="dow">Sat</div><div class="dow">Sun</div>
+  {{range .Weeks}}{{range .}}
+  <div class="day{{if not .InMonth}} out{{end}}{{if .Today}} today{{end}}">
+    <div class="day-head">
+      <span class="num">{{.Label}}</span>
+      {{if .Hours}}<span class="muted">{{hours .Hours}} h</span>{{end}}
+      <a class="add" href="/activities/new?date={{.Date}}&amp;return={{$.Path}}" aria-label="Add activity on {{date .Date}}" title="Add activity">+</a>
+    </div>
+    {{range .Activities}}
+    <a class="chip {{.Status}}" style="border-left-color:{{.TrackColor}}" href="/activities/{{.ID}}?return={{$.Path}}" title="{{.TrackName}}: {{.GoalTitle}}">{{.Title}}</a>
+    {{end}}
+  </div>
+  {{end}}{{end}}
+</div>
+<p class="muted legend">Click + on a day to plan an activity there. Click an activity to change its date or log hours. Finished activities are crossed out.</p>
+
+{{if .Unscheduled}}
+<section>
+  <h2>Not on the calendar yet</h2>
+  <ul class="acts">{{range .Unscheduled}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
+</section>
+{{end}}
+{{end}}

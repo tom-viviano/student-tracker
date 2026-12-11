@@ -1,0 +1,47 @@
+{{define "content"}}
+<p class="crumbs"><a href="/tracks">Tracks</a> /</p>
+<div class="page-head">
+  <h1><span class="dot" style="background:{{.Track.Color}}"></span>{{.Track.Name}}</h1>
+  <span class="muted">{{hours .Track.LoggedHours}} h logged in total</span>
+</div>
+
+<section>
+  <h2>Current goals</h2>
+  {{if .Active}}
+  <div class="grid">{{range .Active}}{{template "goalCard" .}}{{end}}</div>
+  {{else}}<p class="muted">No current goals in this track.</p>{{end}}
+</section>
+
+<section class="card">
+  <h2>Add a goal</h2>
+  <form method="post" action="/goals" class="form-grid">
+    <input type="hidden" name="track_id" value="{{.Track.ID}}">
+    <label class="wide">Goal <input type="text" name="title" required maxlength="200" placeholder="Finish the algebra 1 textbook"></label>
+    <label>Estimated effort (hours) <input type="number" name="estimate_hours" min="0" step="0.5" placeholder="40"></label>
+    <label>Target date (optional) <input type="date" name="target_date"></label>
+    <label class="wide">Notes (optional) <textarea name="description" rows="2"></textarea></label>
+    <div class="wide"><button class="btn primary">Add goal</button></div>
+  </form>
+</section>
+
+{{if .Done}}
+<section>
+  <h2>Completed goals</h2>
+  <div class="grid">{{range .Done}}{{template "goalCard" .}}{{end}}</div>
+</section>
+{{end}}
+
+<details class="card">
+  <summary>Edit or delete this track</summary>
+  <form method="post" action="/tracks/{{.Track.ID}}" class="form-row">
+    <label>Name <input type="text" name="name" required maxlength="80" value="{{.Track.Name}}"></label>
+    <label>Colour <input type="color" name="color" value="{{.Track.Color}}"></label>
+    <button class="btn primary">Save</button>
+  </form>
+  <form method="post" action="/tracks/{{.Track.ID}}/delete" class="danger-zone"
+        onsubmit="return confirm('Delete this track with all of its goals and activities? This cannot be undone.')">
+    <button class="btn danger">Delete track</button>
+    <span class="muted">Deletes the track, its goals and all their activities.</span>
+  </form>
+</details>
+{{end}}

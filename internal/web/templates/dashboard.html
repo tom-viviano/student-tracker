@@ -1,0 +1,57 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>{{if .Student}}{{.Student}}'s dashboard{{else}}Dashboard{{end}}</h1>
+  <form class="report-form" method="get" action="/report.pdf" target="_blank">
+    <label for="days">Status report covering</label>
+    <select id="days" name="days">
+      <option value="7">last 7 days</option>
+      <option value="30" selected>last 30 days</option>
+      <option value="90">last 90 days</option>
+    </select>
+    <button class="btn primary">Open PDF</button>
+  </form>
+</div>
+
+{{if not .HasTracks}}
+<div class="card empty">
+  <h2>Welcome</h2>
+  <p>Start by adding a track for each subject you study, like Math or Japanese. Then give each track a goal or two.</p>
+  <a class="btn primary" href="/tracks">Add your first track</a>
+</div>
+{{else}}
+
+<div class="stats">
+  <div class="stat"><div class="num">{{hours .WeekLogged}} h</div><div class="label">logged this week</div></div>
+  <div class="stat"><div class="num">{{hours .WeekPlanned}} h</div><div class="label">planned this week</div></div>
+  <div class="stat"><div class="num">{{len .Goals}}</div><div class="label">current goals</div></div>
+</div>
+
+<section>
+  <h2>Working on now</h2>
+  {{if .Doing}}
+  <ul class="acts">{{range .Doing}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
+  {{else}}<p class="muted">Nothing in progress. Press Start on an activity when you begin it.</p>{{end}}
+</section>
+
+{{if .Overdue}}
+<section>
+  <h2>Overdue</h2>
+  <ul class="acts">{{range .Overdue}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
+</section>
+{{end}}
+
+<section>
+  <div class="row"><h2>Still to do this week</h2><a class="btn small" href="/activities/new?date={{.Today}}&amp;return={{.Path}}">Add activity</a></div>
+  {{if .Week}}
+  <ul class="acts">{{range .Week}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
+  {{else}}<p class="muted">Nothing else scheduled for this week. Plan some on the <a href="/calendar">calendar</a>.</p>{{end}}
+</section>
+
+<section>
+  <h2>Progress on current goals</h2>
+  {{if .Goals}}
+  <div class="grid">{{range .Goals}}{{template "goalCard" .}}{{end}}</div>
+  {{else}}<p class="muted">No current goals. Open a <a href="/tracks">track</a> to add one.</p>{{end}}
+</section>
+{{end}}
+{{end}}

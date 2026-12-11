@@ -1,0 +1,62 @@
+{{define "content"}}
+{{with .Goal}}
+<p class="crumbs"><a href="/tracks">Tracks</a> / <a href="/tracks/{{.TrackID}}">{{.TrackName}}</a> /</p>
+<div class="page-head">
+  <h1>{{.Title}}{{if eq .Status "done"}} <span class="badge">completed {{longdate .CompletedAt}}</span>{{end}}</h1>
+  <form method="post" action="/goals/{{.ID}}/status">
+    {{if eq .Status "done"}}
+    <input type="hidden" name="status" value="active"><button class="btn">Reopen goal</button>
+    {{else}}
+    <input type="hidden" name="status" value="done"><button class="btn primary">Mark goal complete</button>
+    {{end}}
+  </form>
+</div>
+
+<div class="card">
+  <div class="row"><strong>Progress</strong><span class="pct">{{.Percent}}%</span></div>
+  {{template "bar" .}}
+  <div class="meta">
+    <span>{{hours .LoggedHours}} h logged</span>
+    {{if .EstimateHours}}<span>{{hours .EstimateHours}} h estimated</span><span>{{hours .RemainingHours}} h to go</span>{{else}}<span>no hour estimate</span>{{end}}
+    <span>{{hours .PlannedHours}} h planned in activities</span>
+    {{if .TargetDate}}<span>target {{longdate .TargetDate}}</span>{{end}}
+  </div>
+  {{if .Description}}<p class="notes">{{.Description}}</p>{{end}}
+</div>
+{{end}}
+
+<section>
+  <h2>Activities</h2>
+  {{if .Activities}}
+  <ul class="acts">{{range .Activities}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" false}}{{end}}</ul>
+  {{else}}<p class="muted">No activities yet. Add the first step you will take towards this goal.</p>{{end}}
+</section>
+
+<section class="card">
+  <h2>Add an activity</h2>
+  <form method="post" action="/activities" class="form-grid">
+    <input type="hidden" name="goal_id" value="{{.Goal.ID}}">
+    <input type="hidden" name="return" value="{{.Path}}">
+    <label class="wide">Activity <input type="text" name="title" required maxlength="200" placeholder="Chapter 3 exercises"></label>
+    <label>Date (optional) <input type="date" name="date"></label>
+    <label>Planned hours <input type="number" name="planned_hours" min="0" step="0.25" placeholder="1.5"></label>
+    <div class="wide"><button class="btn primary">Add activity</button></div>
+  </form>
+</section>
+
+<details class="card">
+  <summary>Edit or delete this goal</summary>
+  <form method="post" action="/goals/{{.Goal.ID}}" class="form-grid">
+    <label class="wide">Goal <input type="text" name="title" required maxlength="200" value="{{.Goal.Title}}"></label>
+    <label>Estimated effort (hours) <input type="number" name="estimate_hours" min="0" step="0.5" value="{{if .Goal.EstimateHours}}{{hours .Goal.EstimateHours}}{{end}}"></label>
+    <label>Target date (optional) <input type="date" name="target_date" value="{{.Goal.TargetDate}}"></label>
+    <label class="wide">Notes (optional) <textarea name="description" rows="3">{{.Goal.Description}}</textarea></label>
+    <div class="wide"><button class="btn primary">Save</button></div>
+  </form>
+  <form method="post" action="/goals/{{.Goal.ID}}/delete" class="danger-zone"
+        onsubmit="return confirm('Delete this goal and all of its activities? This cannot be undone.')">
+    <button class="btn danger">Delete goal</button>
+    <span class="muted">Deletes the goal and all of its activities.</span>
+  </form>
+</details>
+{{end}}

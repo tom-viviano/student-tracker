@@ -1,0 +1,44 @@
+{{define "content"}}
+<div class="page-head"><h1>{{.Title}}</h1></div>
+
+{{if not .Goals}}
+<div class="card empty">
+  <p>An activity belongs to a goal, and there are no current goals yet.</p>
+  <a class="btn primary" href="/tracks">Go to tracks to add a goal</a>
+</div>
+{{else}}
+<section class="card">
+  <form method="post" action="{{if .New}}/activities{{else}}/activities/{{.A.ID}}{{end}}" class="form-grid">
+    <input type="hidden" name="return" value="{{.Return}}">
+    <label class="wide">Activity <input type="text" name="title" required maxlength="200" value="{{.A.Title}}" {{if .New}}autofocus{{end}}></label>
+    <label class="wide">Goal
+      <select name="goal_id" required>
+        {{range .Goals}}<option value="{{.ID}}" {{if eq .ID $.A.GoalID}}selected{{end}}>{{.TrackName}}: {{.Title}}</option>{{end}}
+      </select>
+    </label>
+    <label>Date <input type="date" name="date" value="{{.A.Date}}"></label>
+    <label>Status
+      <select name="status">
+        <option value="planned" {{if eq .A.Status "planned"}}selected{{end}}>Planned</option>
+        <option value="doing" {{if eq .A.Status "doing"}}selected{{end}}>In progress</option>
+        <option value="done" {{if eq .A.Status "done"}}selected{{end}}>Done</option>
+      </select>
+    </label>
+    <label>Planned hours <input type="number" name="planned_hours" min="0" step="0.25" value="{{if .A.PlannedHours}}{{hours .A.PlannedHours}}{{end}}"></label>
+    <label>Hours actually spent <input type="number" name="actual_hours" min="0" step="0.25" value="{{if .A.ActualHours}}{{hours .A.ActualHours}}{{end}}"></label>
+    <label class="wide">Notes (optional) <textarea name="notes" rows="3">{{.A.Notes}}</textarea></label>
+    <div class="wide form-row">
+      <button class="btn primary">{{if .New}}Add activity{{else}}Save{{end}}</button>
+      <a class="btn" href="{{if .Return}}{{.Return}}{{else if .New}}/calendar{{else}}/goals/{{.A.GoalID}}{{end}}">Cancel</a>
+    </div>
+  </form>
+  {{if not .New}}
+  <form method="post" action="/activities/{{.A.ID}}/delete" class="danger-zone"
+        onsubmit="return confirm('Delete this activity? This cannot be undone.')">
+    <input type="hidden" name="return" value="{{.Return}}">
+    <button class="btn danger">Delete activity</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}

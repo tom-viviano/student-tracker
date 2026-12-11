@@ -1,0 +1,7 @@
+/dist/
+/student-tracker
+/student-tracker.exe
+*.db
+*.db-shm
+*.db-wal
+.DS_Store

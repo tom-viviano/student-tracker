@@ -1,0 +1,79 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Student Tracker</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Student Tracker</a>
+  <nav>
+    <a href="/" {{if eq .Nav "home"}}aria-current="page"{{end}}>Dashboard</a>
+    <a href="/tracks" {{if eq .Nav "tracks"}}aria-current="page"{{end}}>Tracks &amp; goals</a>
+    <a href="/calendar" {{if eq .Nav "calendar"}}aria-current="page"{{end}}>Calendar</a>
+    <a href="/settings" {{if eq .Nav "settings"}}aria-current="page"{{end}}>Settings</a>
+  </nav>
+</header>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>{{end}}
+
+{{/* Progress bar for a goal. */}}
+{{define "bar"}}<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Percent}}"><span style="width:{{.Percent}}%; background:{{.TrackColor}}"></span></div>{{end}}
+
+{{/* A goal summary card. */}}
+{{define "goalCard"}}
+<a class="card goal-card" href="/goals/{{.ID}}">
+  <div class="row">
+    <strong>{{.Title}}</strong>
+    <span class="pct">{{.Percent}}%</span>
+  </div>
+  {{template "bar" .}}
+  <div class="meta">
+    <span class="tag" style="border-color:{{.TrackColor}}">{{.TrackName}}</span>
+    <span>{{hours .LoggedHours}}{{if .EstimateHours}} of {{hours .EstimateHours}}{{end}} h</span>
+    {{if .ActivityCount}}<span>{{.DoneCount}}/{{.ActivityCount}} activities</span>{{end}}
+    {{if .TargetDate}}<span>target {{longdate .TargetDate}}</span>{{end}}
+  </div>
+</a>
+{{end}}
+
+{{/* One activity line with its quick actions. Call with dict "A" activity "Return" path "ShowGoal" bool. */}}
+{{define "actItem"}}
+<li class="act {{.A.Status}}" style="border-left-color:{{.A.TrackColor}}">
+  <div class="act-main">
+    <div class="act-title">{{.A.Title}}{{if eq .A.Status "doing"}} <span class="badge">in progress</span>{{end}}</div>
+    <div class="meta">
+      {{if .A.Date}}<span>{{date .A.Date}}</span>{{else}}<span>not scheduled</span>{{end}}
+      {{if .ShowGoal}}<a href="/goals/{{.A.GoalID}}">{{.A.GoalTitle}}</a><span>{{.A.TrackName}}</span>{{end}}
+      {{if eq .A.Status "done"}}<span>{{hours .A.ActualHours}} h spent</span>{{else if .A.PlannedHours}}<span>{{hours .A.PlannedHours}} h planned</span>{{end}}
+    </div>
+    {{if .A.Notes}}<div class="notes">{{.A.Notes}}</div>{{end}}
+  </div>
+  <div class="actions">
+    {{if eq .A.Status "done"}}
+      <form method="post" action="/activities/{{.A.ID}}/status">
+        <input type="hidden" name="return" value="{{.Return}}"><input type="hidden" name="status" value="planned">
+        <button class="btn small">Reopen</button>
+      </form>
+    {{else}}
+      {{if eq .A.Status "planned"}}
+      <form method="post" action="/activities/{{.A.ID}}/status">
+        <input type="hidden" name="return" value="{{.Return}}"><input type="hidden" name="status" value="doing">
+        <button class="btn small">Start</button>
+      </form>
+      {{end}}
+      <form method="post" action="/activities/{{.A.ID}}/status" class="done-form">
+        <input type="hidden" name="return" value="{{.Return}}"><input type="hidden" name="status" value="done">
+        <input type="number" name="hours" min="0" step="0.25" value="{{hours .A.DoneDefault}}" aria-label="Hours spent on {{.A.Title}}"><span class="unit">h</span>
+        <button class="btn small primary">Done</button>
+      </form>
+    {{end}}
+    <a class="btn small" href="/activities/{{.A.ID}}?return={{.Return}}">Edit</a>
+  </div>
+</li>
+{{end}}

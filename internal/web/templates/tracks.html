@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="page-head"><h1>Tracks</h1></div>
+
+{{if .Tracks}}
+<div class="grid">
+  {{range .Tracks}}
+  <a class="card track-card" href="/tracks/{{.ID}}" style="border-top-color:{{.Color}}">
+    <strong>{{.Name}}</strong>
+    <div class="meta">
+      <span>{{.ActiveGoals}} current {{if eq .ActiveGoals 1}}goal{{else}}goals{{end}}</span>
+      <span>{{.DoneGoals}} completed</span>
+      <span>{{hours .LoggedHours}} h logged</span>
+    </div>
+  </a>
+  {{end}}
+</div>
+{{else}}
+<p class="muted">No tracks yet. A track is a subject you are studying, like Math, Computer science or Japanese.</p>
+{{end}}
+
+<section class="card">
+  <h2>Add a track</h2>
+  <form method="post" action="/tracks" class="form-row">
+    <label>Name <input type="text" name="name" required maxlength="80" placeholder="Math"></label>
+    <label>Colour <input type="color" name="color" value="#4f6bed"></label>
+    <button class="btn primary">Add track</button>
+  </form>
+</section>
+{{end}}
