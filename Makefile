@@ -1,6 +1,6 @@
 .PHONY: run build dist dist-windows dist-mac test clean
 
-VERSION ?= 0.1.1
+VERSION ?= 0.1.2
 
 run:
 	go run .

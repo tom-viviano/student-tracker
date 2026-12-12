@@ -89,6 +89,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /activities/{id}", s.activityEdit)
 	mux.HandleFunc("POST /activities/{id}", s.activityUpdate)
 	mux.HandleFunc("POST /activities/{id}/status", s.activityStatus)
+	mux.HandleFunc("POST /activities/{id}/date", s.activityDate)
 	mux.HandleFunc("POST /activities/{id}/delete", s.activityDelete)
 	mux.HandleFunc("GET /calendar", s.calendar)
 	mux.HandleFunc("GET /report.pdf", s.reportPDF)
@@ -147,25 +148,41 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 	if s.fail(w, err) {
 		return
 	}
+	// Every activity appears in exactly one list: in progress (whatever its
+	// date), else today, else overdue, else later this week.
+	var open []store.Activity
+	for _, a := range overdue {
+		if a.Status == store.ActPlanned {
+			open = append(open, a)
+		}
+	}
 	var logged, planned float64
-	var weekOpen []store.Activity
+	var todayActs, later []store.Activity
 	for _, a := range week {
 		logged += a.ActualHours
 		planned += a.PlannedHours
-		// In-progress and overdue items already have their own lists.
-		if a.Status == store.ActPlanned && a.Date >= todayS {
-			weekOpen = append(weekOpen, a)
+		if a.Status != store.ActPlanned {
+			continue
+		}
+		switch {
+		case a.Date == todayS:
+			todayActs = append(todayActs, a)
+		case a.Date > todayS:
+			later = append(later, a)
 		}
 	}
-	s.render(w, r, "dashboard", "Dashboard", "home", map[string]any{
+	s.render(w, r, "dashboard", "Today", "home", map[string]any{
 		"HasTracks":   len(tracks) > 0,
 		"Goals":       goals,
 		"Doing":       doing,
-		"Overdue":     overdue,
-		"Week":        weekOpen,
+		"TodayActs":   todayActs,
+		"Overdue":     open,
+		"Later":       later,
+		"HasWork":     len(doing)+len(todayActs)+len(open)+len(later) > 0,
 		"WeekLogged":  logged,
 		"WeekPlanned": planned,
 		"Today":       todayS,
+		"TodayLong":   today.Format("Monday, January 2"),
 	})
 }
 
@@ -287,7 +304,12 @@ func (s *Server) goal(w http.ResponseWriter, r *http.Request) {
 	if s.fail(w, err) {
 		return
 	}
-	s.render(w, r, "goal", g.Title, "tracks", map[string]any{"Goal": g, "Activities": acts})
+	s.render(w, r, "goal", g.Title, "tracks", map[string]any{
+		"Goal": g, "Activities": acts,
+		// Keep the add form open after adding, so several steps can be
+		// entered in a row.
+		"AddOpen": r.FormValue("add") != "",
+	})
 }
 
 func (s *Server) goalUpdate(w http.ResponseWriter, r *http.Request) {
@@ -448,6 +470,30 @@ func (s *Server) activityStatus(w http.ResponseWriter, r *http.Request) {
 	s.back(w, r, fmt.Sprintf("/goals/%d", a.GoalID))
 }
 
+// activityDate moves an activity to another day. A form on the calendar
+// posts it with a "return" page and is sent back there; the drag and drop
+// script posts it without one and gets a bare status. Either way the calendar
+// is then shown with moved=<id> so it can say what happened.
+func (s *Server) activityDate(w http.ResponseWriter, r *http.Request) {
+	date, err := dateField(r, "date")
+	if bad(w, err) {
+		return
+	}
+	id := pathID(r)
+	if s.fail(w, s.store.SetActivityDate(id, date)) {
+		return
+	}
+	if ret := safeReturn(r.FormValue("return")); ret != "" {
+		sep := "?"
+		if strings.Contains(ret, "?") {
+			sep = "&"
+		}
+		seeOther(w, r, ret+sep+"moved="+strconv.FormatInt(id, 10))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) activityDelete(w http.ResponseWriter, r *http.Request) {
 	a, err := s.store.Activity(pathID(r))
 	if s.fail(w, err) {
@@ -464,10 +510,18 @@ func (s *Server) activityDelete(w http.ResponseWriter, r *http.Request) {
 type calDay struct {
 	Date       string
 	Label      string
+	Weekday    string // "Mon"
 	InMonth    bool
 	Today      bool
 	Hours      float64 // planned hours that day
-	Activities []store.Activity
+	Activities []calAct
+}
+
+// calAct is an activity on the calendar. Overdue is a fact about its date,
+// separate from its status: work can be both started and late.
+type calAct struct {
+	store.Activity
+	Overdue bool
 }
 
 func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
@@ -502,9 +556,13 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
 	if s.fail(w, err) {
 		return
 	}
-	byDate := map[string][]store.Activity{}
+	todayStr := today.Format(dateFmt)
+	byDate := map[string][]calAct{}
 	for _, a := range acts {
-		byDate[a.Date] = append(byDate[a.Date], a)
+		byDate[a.Date] = append(byDate[a.Date], calAct{
+			Activity: a,
+			Overdue:  a.Status != store.ActDone && a.Date < todayStr,
+		})
 	}
 	var weeks [][]calDay
 	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
@@ -515,6 +573,7 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
 		day := calDay{
 			Date:       ds,
 			Label:      strconv.Itoa(d.Day()),
+			Weekday:    d.Format("Mon"),
 			InMonth:    view == "week" || d.Month() == anchor.Month(),
 			Today:      d.Equal(today),
 			Activities: byDate[ds],
@@ -531,9 +590,23 @@ func (s *Server) calendar(w http.ResponseWriter, r *http.Request) {
 	if s.fail(w, err) {
 		return
 	}
+	// Say what a move just did. The moved marker is left out of Path so the
+	// forms on this page do not carry it forward.
+	var notice string
+	if id, err := strconv.ParseInt(r.FormValue("moved"), 10, 64); err == nil {
+		if a, err := s.store.Activity(id); err == nil {
+			if a.Date == "" {
+				notice = fmt.Sprintf("“%s” is no longer on the calendar.", a.Title)
+			} else {
+				notice = fmt.Sprintf("“%s” is now on %s.", a.Title, fmtDate(a.Date, "Mon, Jan 2"))
+			}
+		}
+	}
 	s.render(w, r, "calendar", "Calendar", "calendar", map[string]any{
 		"View": view, "Heading": heading, "Weeks": weeks, "Unscheduled": unscheduled,
 		"Anchor": anchor.Format(dateFmt), "Prev": prev.Format(dateFmt), "Next": next.Format(dateFmt),
+		"Notice": notice,
+		"Path":   "/calendar?view=" + view + "&date=" + anchor.Format(dateFmt),
 	})
 }
 
@@ -619,7 +692,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, page, title, nav
 	}
 	student, _ := s.store.Setting("student")
 	data["Title"], data["Nav"], data["Student"] = title, nav, student
-	data["Path"] = r.URL.RequestURI()
+	if _, ok := data["Path"]; !ok {
+		data["Path"] = r.URL.RequestURI()
+	}
 	var buf bytes.Buffer
 	if err := s.pages[page].ExecuteTemplate(&buf, "layout", data); err != nil {
 		s.fail(w, err)

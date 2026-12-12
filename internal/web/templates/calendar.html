@@ -1,38 +1,109 @@
+{{/* Date form used to schedule or move an activity without dragging.
+     Call with dict "A" activity "Return" path "Label" text "Required" bool. */}}
+{{define "moveForm"}}
+<form method="post" action="/activities/{{.A.ID}}/date" class="move-form">
+  <input type="hidden" name="return" value="{{.Return}}">
+  <label>{{.Label}} <input type="date" name="date" value="{{.A.Date}}"{{if .Required}} required{{end}}></label>
+  <button class="btn small primary">Save</button>
+</form>
+{{end}}
+
 {{define "content"}}
 <div class="page-head">
-  <h1>{{.Heading}}</h1>
-  <div class="cal-tools">
-    <div class="seg">
-      <a href="/calendar?view=week&amp;date={{.Anchor}}" {{if eq .View "week"}}aria-current="true"{{end}}>Week</a>
-      <a href="/calendar?view=month&amp;date={{.Anchor}}" {{if eq .View "month"}}aria-current="true"{{end}}>Month</a>
-    </div>
+  <div class="cal-nav">
+    <h1>{{.Heading}}</h1>
     <a class="btn" href="/calendar?view={{.View}}&amp;date={{.Prev}}" aria-label="Previous {{.View}}">&larr;</a>
     <a class="btn" href="/calendar?view={{.View}}">Today</a>
     <a class="btn" href="/calendar?view={{.View}}&amp;date={{.Next}}" aria-label="Next {{.View}}">&rarr;</a>
   </div>
+  <div class="seg">
+    <a href="/calendar?view=week&amp;date={{.Anchor}}" {{if eq .View "week"}}aria-current="true"{{end}}>Week</a>
+    <a href="/calendar?view=month&amp;date={{.Anchor}}" {{if eq .View "month"}}aria-current="true"{{end}}>Month</a>
+  </div>
 </div>
 
-<div class="cal {{.View}}">
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+<p id="cal-msg" class="cal-msg" role="alert" hidden></p>
+
+{{if eq .View "month"}}
+<p class="muted legend">Hours shown are planned. Use + to add an activity, or drag one to another day.
+  <span class="key"><span class="chip doing"><span class="mark" aria-hidden="true">&#9656;</span> In progress</span>
+  <span class="chip done"><span class="mark" aria-hidden="true">&#10003;</span> Done</span>
+  <span class="chip overdue"><span class="mark" aria-hidden="true">!</span> Overdue</span></span></p>
+<div class="cal month">
   <div class="dow">Mon</div><div class="dow">Tue</div><div class="dow">Wed</div><div class="dow">Thu</div><div class="dow">Fri</div><div class="dow">Sat</div><div class="dow">Sun</div>
   {{range .Weeks}}{{range .}}
-  <div class="day{{if not .InMonth}} out{{end}}{{if .Today}} today{{end}}">
+  <div class="day{{if not .InMonth}} out{{end}}{{if .Today}} today{{end}}" data-date="{{.Date}}">
     <div class="day-head">
-      <span class="num">{{.Label}}</span>
+      <a class="num" href="/calendar?view=week&amp;date={{.Date}}" title="Open this week" aria-label="{{date .Date}}, open this week">{{.Label}}</a>
       {{if .Hours}}<span class="muted">{{hours .Hours}} h</span>{{end}}
       <a class="add" href="/activities/new?date={{.Date}}&amp;return={{$.Path}}" aria-label="Add activity on {{date .Date}}" title="Add activity">+</a>
     </div>
     {{range .Activities}}
-    <a class="chip {{.Status}}" style="border-left-color:{{.TrackColor}}" href="/activities/{{.ID}}?return={{$.Path}}" title="{{.TrackName}}: {{.GoalTitle}}">{{.Title}}</a>
+    <a class="chip {{.Status}}{{if .Overdue}} overdue{{end}}" draggable="true" data-activity="{{.ID}}" style="border-left-color:{{.TrackColor}}" href="/activities/{{.ID}}?return={{$.Path}}" title="{{.TrackName}}: {{.GoalTitle}}">{{if .Overdue}}<span class="mark" aria-hidden="true">!</span><span class="sr-only">Overdue: </span>{{end}}{{if eq .Status "doing"}}<span class="mark" aria-hidden="true">&#9656;</span><span class="sr-only">In progress: </span>{{else if eq .Status "done"}}<span class="mark" aria-hidden="true">&#10003;</span><span class="sr-only">Done: </span>{{end}} {{.Title}}</a>
     {{end}}
   </div>
   {{end}}{{end}}
 </div>
-<p class="muted legend">Click + on a day to plan an activity there. Click an activity to change its date or log hours. Finished activities are crossed out.</p>
+{{else}}
+<p class="muted legend">Hours shown are planned. Choose Move, or drag an activity onto another day.</p>
+<div class="week-list">
+  {{range .Weeks}}{{range .}}
+  <div class="wday{{if .Today}} today{{end}}" data-date="{{.Date}}">
+    <div class="wday-head">
+      <strong>{{.Weekday}}</strong> <span class="num">{{.Label}}</span>
+      {{if .Hours}}<div class="muted">{{hours .Hours}} h planned</div>{{end}}
+    </div>
+    <div class="wday-acts">
+      {{range .Activities}}
+      <div class="wact {{.Status}}" draggable="true" data-activity="{{.ID}}" style="border-left-color:{{.TrackColor}}">
+        <div class="wact-main">
+          <a class="wact-title" href="/activities/{{.ID}}?return={{$.Path}}">{{.Title}}</a>
+          {{if eq .Status "doing"}}<span class="badge">In progress</span>{{else if eq .Status "done"}}<span class="badge plain">&#10003; Done</span>{{end}}
+          {{if .Overdue}}<span class="badge late">Overdue</span>{{end}}
+          <div class="meta">
+            <span>{{.TrackName}}</span><span>{{.GoalTitle}}</span>
+            {{if eq .Status "done"}}<span>{{hours .ActualHours}} h spent</span>{{else if .PlannedHours}}<span>{{hours .PlannedHours}} h planned</span>{{end}}
+          </div>
+        </div>
+        <details class="move">
+          <summary>Move&hellip;</summary>
+          {{template "moveForm" dict "A" . "Return" $.Path "Label" "Move to"}}
+        </details>
+      </div>
+      {{else}}
+      <span class="muted">Open</span>
+      {{end}}
+    </div>
+    <a class="btn small" href="/activities/new?date={{.Date}}&amp;return={{$.Path}}" aria-label="Add activity on {{date .Date}}">+ Add</a>
+  </div>
+  {{end}}{{end}}
+</div>
+{{end}}
 
 {{if .Unscheduled}}
 <section>
-  <h2>Not on the calendar yet</h2>
-  <ul class="acts">{{range .Unscheduled}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
+  <h2>Unscheduled</h2>
+  <p class="muted">Choose Schedule, or drag an activity onto a day.</p>
+  <div class="wday-acts">
+    {{range .Unscheduled}}
+    <div class="wact {{.Status}}" draggable="true" data-activity="{{.ID}}" style="border-left-color:{{.TrackColor}}">
+      <div class="wact-main">
+        <a class="wact-title" href="/activities/{{.ID}}?return={{$.Path}}">{{.Title}}</a>
+        {{if eq .Status "doing"}}<span class="badge">In progress</span>{{end}}
+        <div class="meta">
+          <span>{{.TrackName}}</span><span>{{.GoalTitle}}</span>
+          {{if .PlannedHours}}<span>{{hours .PlannedHours}} h planned</span>{{end}}
+        </div>
+      </div>
+      <details class="move">
+        <summary class="btn small primary">Schedule&hellip;</summary>
+        {{template "moveForm" dict "A" . "Return" $.Path "Label" "Date" "Required" true}}
+      </details>
+    </div>
+    {{end}}
+  </div>
 </section>
 {{end}}
+<script src="/static/calendar.js"></script>
 {{end}}

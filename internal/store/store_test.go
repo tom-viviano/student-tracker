@@ -53,6 +53,18 @@ func TestProgressAndCascade(t *testing.T) {
 	if len(hours) != 1 || hours[0].Hours != 2.5 {
 		t.Fatalf("hours by track: %+v", hours)
 	}
+	if err := s.SetActivityDate(a1, "2026-12-09"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetActivityDate(a1, "2026-12-09"); err != nil {
+		t.Fatalf("moving to the same day: %v", err)
+	}
+	if a := must[Activity](t)(s.Activity(a1)); a.Date != "2026-12-09" || a.ActualHours != 2.5 || a.Status != ActDone {
+		t.Fatalf("move changed more than the date: %+v", a)
+	}
+	if err := s.SetActivityDate(999, "2026-12-09"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("want ErrNotFound, got %v", err)
+	}
 	if un := must[[]Activity](t)(s.ActivitiesUnscheduled()); len(un) != 1 || un[0].Title != "Ch 2" {
 		t.Fatalf("unscheduled: %+v", un)
 	}

@@ -197,6 +197,12 @@ func (g Goal) Percent() int {
 	return int(math.Round(math.Min(p, 1) * 100))
 }
 
+// HasProgress reports whether there is anything to show for the goal yet: an
+// estimate to measure against, activities, or time logged.
+func (g Goal) HasProgress() bool {
+	return g.Status == GoalDone || g.EstimateHours > 0 || g.ActivityCount > 0 || g.LoggedHours > 0
+}
+
 // RemainingHours is the estimate not yet covered by logged hours.
 func (g Goal) RemainingHours() float64 {
 	return math.Max(g.EstimateHours-g.LoggedHours, 0)
@@ -409,6 +415,17 @@ func (s *Store) SetActivityStatus(id int64, status string, hours *float64) error
 		return affected(s.db.Exec(`UPDATE activities SET status=?, actual_hours=? WHERE id=?`, status, *hours, id))
 	}
 	return affected(s.db.Exec(`UPDATE activities SET status=? WHERE id=?`, status, id))
+}
+
+// SetActivityDate moves an activity to another day ("" unschedules it).
+func (s *Store) SetActivityDate(id int64, date string) error {
+	// Check existence first: an UPDATE to the same date changes no rows on
+	// some drivers' accounting, and must not read as "not found".
+	if _, err := s.Activity(id); err != nil {
+		return err
+	}
+	_, err := s.db.Exec(`UPDATE activities SET date=? WHERE id=?`, date, id)
+	return err
 }
 
 func (s *Store) DeleteActivity(id int64) error {

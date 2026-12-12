@@ -1,54 +1,65 @@
 {{define "content"}}
 <div class="page-head">
-  <h1>{{if .Student}}{{.Student}}'s dashboard{{else}}Dashboard{{end}}</h1>
-  <form class="report-form" method="get" action="/report.pdf" target="_blank">
-    <label for="days">Status report covering</label>
-    <select id="days" name="days">
-      <option value="7">last 7 days</option>
-      <option value="30" selected>last 30 days</option>
-      <option value="90">last 90 days</option>
-    </select>
-    <button class="btn primary">Open PDF</button>
-  </form>
+  <h1>Today <span class="today-date">· {{.TodayLong}}</span></h1>
+  {{if .HasTracks}}
+  <details class="report">
+    <summary>Status report</summary>
+    <form class="report-form" method="get" action="/report.pdf" target="_blank">
+      <label for="days">PDF covering</label>
+      <select id="days" name="days">
+        <option value="7">last 7 days</option>
+        <option value="30" selected>last 30 days</option>
+        <option value="90">last 90 days</option>
+      </select>
+      <button class="btn primary">Open PDF</button>
+    </form>
+  </details>
+  {{end}}
 </div>
 
 {{if not .HasTracks}}
 <div class="card empty">
-  <h2>Welcome</h2>
+  <h2>Welcome{{if .Student}}, {{.Student}}{{end}}</h2>
   <p>Start by adding a track for each subject you study, like Math or Japanese. Then give each track a goal or two.</p>
   <a class="btn primary" href="/tracks">Add your first track</a>
 </div>
 {{else}}
 
-<div class="stats">
-  <div class="stat"><div class="num">{{hours .WeekLogged}} h</div><div class="label">logged this week</div></div>
-  <div class="stat"><div class="num">{{hours .WeekPlanned}} h</div><div class="label">planned this week</div></div>
-  <div class="stat"><div class="num">{{len .Goals}}</div><div class="label">current goals</div></div>
-</div>
-
+{{if .Doing}}
 <section>
-  <h2>Working on now</h2>
-  {{if .Doing}}
+  <h2>In progress</h2>
   <ul class="acts">{{range .Doing}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
-  {{else}}<p class="muted">Nothing in progress. Press Start on an activity when you begin it.</p>{{end}}
 </section>
-
+{{end}}
+{{if .TodayActs}}
+<section>
+  <h2>Today</h2>
+  <ul class="acts">{{range .TodayActs}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
+</section>
+{{end}}
 {{if .Overdue}}
 <section>
   <h2>Overdue</h2>
   <ul class="acts">{{range .Overdue}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
 </section>
 {{end}}
-
+{{if .Later}}
 <section>
-  <div class="row"><h2>Still to do this week</h2><a class="btn small" href="/activities/new?date={{.Today}}&amp;return={{.Path}}">Add activity</a></div>
-  {{if .Week}}
-  <ul class="acts">{{range .Week}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
-  {{else}}<p class="muted">Nothing else scheduled for this week. Plan some on the <a href="/calendar">calendar</a>.</p>{{end}}
+  <h2>Later this week</h2>
+  <ul class="acts">{{range .Later}}{{template "actItem" dict "A" . "Return" $.Path "ShowGoal" true}}{{end}}</ul>
 </section>
+{{end}}
+
+{{if not .HasWork}}<p>Nothing scheduled for the rest of this week.</p>{{end}}
+<div class="next-actions">
+  <a class="btn{{if not .HasWork}} primary{{end}}" href="/activities/new?date={{.Today}}&amp;return={{.Path}}">Add activity for today</a>
+  <a href="/calendar">View calendar</a>
+</div>
+
+<p class="week-line">This week · <strong>{{hours .WeekLogged}} h</strong> logged · <strong>{{hours .WeekPlanned}} h</strong> planned</p>
 
 <section>
-  <h2>Progress on current goals</h2>
+  <h2>Current goals ({{len .Goals}})</h2>
   {{if .Goals}}
   <div class="grid">{{range .Goals}}{{template "goalCard" .}}{{end}}</div>
   {{else}}<p class="muted">No current goals. Open a <a href="/tracks">track</a> to add one.</p>{{end}}

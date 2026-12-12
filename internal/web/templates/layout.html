@@ -25,18 +25,23 @@
 {{/* Progress bar for a goal. */}}
 {{define "bar"}}<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Percent}}"><span style="width:{{.Percent}}%; background:{{.TrackColor}}"></span></div>{{end}}
 
+{{/* What a goal's bar measures, in words. */}}
+{{define "measure"}}{{if eq .Status "done"}}Goal completed{{else if .EstimateHours}}{{hours .LoggedHours}} of {{hours .EstimateHours}} estimated hours logged{{else}}{{.DoneCount}} of {{.ActivityCount}} activities done{{end}}{{end}}
+
 {{/* A goal summary card. */}}
 {{define "goalCard"}}
 <a class="card goal-card" href="/goals/{{.ID}}">
-  <div class="row">
-    <strong>{{.Title}}</strong>
-    <span class="pct">{{.Percent}}%</span>
-  </div>
+  <strong>{{.Title}}</strong>
+  {{if .HasProgress}}
+  <div class="row measure"><span>{{template "measure" .}}</span><span class="pct">{{.Percent}}%</span></div>
   {{template "bar" .}}
+  {{else}}
+  <div class="muted measure">No activities yet</div>
+  {{end}}
   <div class="meta">
     <span class="tag" style="border-color:{{.TrackColor}}">{{.TrackName}}</span>
-    <span>{{hours .LoggedHours}}{{if .EstimateHours}} of {{hours .EstimateHours}}{{end}} h</span>
-    {{if .ActivityCount}}<span>{{.DoneCount}}/{{.ActivityCount}} activities</span>{{end}}
+    {{if and .EstimateHours .ActivityCount}}<span>{{.DoneCount}} of {{.ActivityCount}} activities done</span>{{end}}
+    {{if and (not .EstimateHours) .LoggedHours}}<span>{{hours .LoggedHours}} h logged</span>{{end}}
     {{if .TargetDate}}<span>target {{longdate .TargetDate}}</span>{{end}}
   </div>
 </a>
@@ -44,7 +49,7 @@
 
 {{/* One activity line with its quick actions. Call with dict "A" activity "Return" path "ShowGoal" bool. */}}
 {{define "actItem"}}
-<li class="act {{.A.Status}}" style="border-left-color:{{.A.TrackColor}}">
+<li class="act {{.A.Status}}" style="border-left-color:{{.A.TrackColor}}"{{if .Drag}} draggable="true" data-activity="{{.A.ID}}"{{end}}>
   <div class="act-main">
     <div class="act-title">{{.A.Title}}{{if eq .A.Status "doing"}} <span class="badge">in progress</span>{{end}}</div>
     <div class="meta">
@@ -61,19 +66,27 @@
         <button class="btn small">Reopen</button>
       </form>
     {{else}}
+      {{/* The highlighted button is the next step for the row's state:
+           Start for planned work, Finish for work in progress. A planned
+           row keeps a plain Done for work finished without pressing Start. */}}
       {{if eq .A.Status "planned"}}
       <form method="post" action="/activities/{{.A.ID}}/status">
         <input type="hidden" name="return" value="{{.Return}}"><input type="hidden" name="status" value="doing">
-        <button class="btn small">Start</button>
+        <button class="btn small primary">Start</button>
       </form>
       {{end}}
       <form method="post" action="/activities/{{.A.ID}}/status" class="done-form">
         <input type="hidden" name="return" value="{{.Return}}"><input type="hidden" name="status" value="done">
+        {{if eq .A.Status "doing"}}
+        <label>Hours spent <input type="number" name="hours" min="0" step="0.25" value="{{hours .A.DoneDefault}}"></label>
+        <button class="btn small primary">Finish</button>
+        {{else}}
         <input type="number" name="hours" min="0" step="0.25" value="{{hours .A.DoneDefault}}" aria-label="Hours spent on {{.A.Title}}"><span class="unit">h</span>
-        <button class="btn small primary">Done</button>
+        <button class="btn small">Done</button>
+        {{end}}
       </form>
     {{end}}
-    <a class="btn small" href="/activities/{{.A.ID}}?return={{.Return}}">Edit</a>
+    <a class="quiet" href="/activities/{{.A.ID}}?return={{.Return}}">Edit</a>
   </div>
 </li>
 {{end}}
